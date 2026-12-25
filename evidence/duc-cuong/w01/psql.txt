@@ -1,0 +1,57 @@
+psql -X -d gym_guide_db -v ON_ERROR_STOP=1 -f database/tests.sql
+
+[stderr]
+psql:database/tests.sql:126: NOTICE:  OK 01 | JSONB, mã bài tập và dữ liệu lịch mẫu
+psql:database/tests.sql:126: NOTICE:  OK 02 | Email không phân biệt hoa thường và vai trò tài khoản
+psql:database/tests.sql:126: NOTICE:  OK 03 | Khóa ngoại, số hiệp, số lần, mức tạ và thứ tự thời gian
+psql:database/tests.sql:126: NOTICE:  OK 04 | Buổi 1 có 3 hiệp, 30 lần, 380 kg. Loại buổi đang tập
+psql:database/tests.sql:126: NOTICE:  OK 05 | Tháng 07 theo giờ Việt Nam. Người A 530 kg, người B 150 kg
+psql:database/tests.sql:126: NOTICE:  OK 06 | Bench Press tăng từ 22,50 kg lên 30 kg
+psql:database/tests.sql:126: NOTICE:  OK 07 | Xóa mẫu giữ lịch sử. Xóa buổi xóa các hiệp thuộc buổi đó
+
+[stdout]
+BEGIN
+SET
+SET
+DO
+ROLLBACK
+
+psql -X -d gym_guide_db -v ON_ERROR_STOP=1 -f database/verify.sql
+
+database   | postgresql
+--------------+------------
+ gym_guide_db | 17.12
+(1 row)
+
+    table_name     | columns
+-------------------+---------
+ exercises         |       7
+ muscle_groups     |       2
+ users             |       6
+ workout_sessions  |       6
+ workout_sets      |       5
+ workout_templates |       4
+(6 rows)
+
+ videos | visible | muscle_groups | templates
+--------+---------+---------------+-----------
+     18 |      16 |             8 |         2
+(1 row)
+
+ id |     name     | muscle |    level     |        video_url
+----+--------------+--------+--------------+--------------------------
+  1 | Bench Press  | chest  | beginner     | assets/videos/chest1.mp4
+  2 | Lat Pulldown | back   | beginner     | assets/videos/lat1.mp4
+  3 | Squat        | legs   | intermediate | assets/videos/squat.mp4
+(3 rows)
+
+    code    | exercises
+------------+-----------
+ demo_full  |         3
+ demo_upper |         2
+(2 rows)
+
+ users | sessions | sets
+-------+----------+------
+     0 |        0 |    0
+(1 row)
