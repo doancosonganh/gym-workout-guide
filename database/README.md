@@ -90,4 +90,12 @@ SELECT * FROM exercise_progress WHERE user_id = 1 ORDER BY exercise_id, started_
 
 [Định nghĩa bảng](schema.sql) / [Chỉ mục](indexes.sql) / [Kết quả SQL](../evidence/duc-cuong/w02/psql.txt) / [Nâng cấp và giao dịch](../evidence/duc-cuong/w02/validation.txt) / [Đo chỉ mục](../evidence/duc-cuong/w02/benchmark.txt)
 
-![Quan hệ giữa sáu bảng](erd.png)
+### Sơ đồ tuần 2
+
+![Sáu bảng tuần 2, mỗi bài trong buổi có một mảng sets_detail](erd.png)
+
+### Minh chứng tuần 1
+
+Ở [phiên bản tuần 1](https://github.com/doancosonganh/gym-workout-guide/blob/c8ea099a36ab20342e4f3139425f2d10c17a63de/database/schema.sql), mỗi dòng trong `workout_sets` là một hiệp. Nhật ký ghi nhận 7 nhóm kiểm thử đạt trên PostgreSQL 17.12.
+
+[Sơ đồ tuần 1](../evidence/duc-cuong/w01/erd.png) / [Cấu trúc và dữ liệu mẫu](../evidence/duc-cuong/w01/database.png) / [Kết quả kiểm thử](../evidence/duc-cuong/w01/terminal.png) / [Nhật ký psql](../evidence/duc-cuong/w01/psql.txt)
