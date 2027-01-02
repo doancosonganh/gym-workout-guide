@@ -1,10 +1,17 @@
 \set ON_ERROR_STOP on
 \encoding UTF8
--- Dùng psql. Mọi thay đổi cùng thành công hoặc cùng được hủy.
+-- Chạy bằng psql. Chỉ nâng cấp khi workout_sets là bảng của tuần 1.
 BEGIN;
 SET LOCAL search_path = public, pg_catalog;
-\ir schema.sql
+SELECT EXISTS (SELECT FROM pg_class WHERE oid = to_regclass('public.workout_sets')
+               AND relkind = 'r') AS upgrade_w01 \gset
+\if :upgrade_w01
+    \ir migrate_w01.sql
+\else
+    \ir schema.sql
+    \ir statistics.sql
+    \ir seed.sql
+\endif
 \ir indexes.sql
-\ir seed.sql
-\ir statistics.sql
+\ir operations.sql
 COMMIT;

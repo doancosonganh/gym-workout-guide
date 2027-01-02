@@ -1,73 +1,93 @@
-# PostgreSQL cho Gym Workout Guide
+# Cơ sở dữ liệu Gym Workout Guide
 
-[Sơ đồ 6 bảng](erd.png) · [Kết quả truy vấn](../evidence/duc-cuong/w01/database.png) · [Kiểm thử](../evidence/duc-cuong/w01/terminal.png) · [Nhật ký psql](../evidence/duc-cuong/w01/psql.txt)
+Phần PostgreSQL của Nguyễn Đức Cường trên nhánh `duc-cuong-db`. Các mục 7 đến 11 trong [bảng phân công tuần 2](https://github.com/doancosonganh/gym-workout-guide/blob/8348c45ce045497021fceb97f7743939a118ed23/docs/00-kien-thuc-nen-tang.md) gồm thiết kế bảng, truy vấn, chỉ mục, giao dịch và JSONB.
 
-## Chạy trên máy mới
+## Cài đặt và nâng cấp
 
-Đã thử với PostgreSQL 17.12. Khởi động PostgreSQL, mở terminal ở thư mục gốc của repo và dùng tài khoản có quyền tạo bảng trong schema `public`. Nếu đã có CSDL riêng cho dự án, bỏ qua lệnh đầu.
+Đã chạy trên PostgreSQL 17.12. Mở terminal ở thư mục gốc của repo. Dùng tài khoản có quyền tạo bảng trong schema `public` hoặc quyền sở hữu các bảng cũ khi nâng cấp.
+
+**Cài mới** trên CSDL trống bằng hai lệnh sau.
 
 ```sh
 createdb -h 127.0.0.1 -U postgres -E UTF8 gym_guide_db
 psql -X -h 127.0.0.1 -U postgres -d gym_guide_db -f database/setup.sql
-psql -X -h 127.0.0.1 -U postgres -d gym_guide_db -f database/tests.sql
+```
+
+**Nâng cấp từ tuần 1** nếu đã cài bản `c8ea099`. Sao lưu ra ngoài repo, tạm dừng các tiến trình ghi nhật ký rồi chạy lệnh thứ hai ở trên. Ví dụ sau tạo bản sao trong thư mục cha của repo.
+
+```sh
+pg_dump -h 127.0.0.1 -U postgres -Fc -f ../gym_w01.dump gym_guide_db
+```
+
+[setup.sql](setup.sql) nhận biết bảng `workout_sets` cũ, gọi [migrate_w01.sql](migrate_w01.sql) trong một giao dịch và khóa các bảng khi chuyển dữ liệu. Chương trình so sánh hai chiều toàn bộ hiệp trước khi bỏ bảng nguồn. Nếu có lỗi, psql dừng và giao dịch không được lưu. Khi cần khôi phục, dùng `pg_restore` vào một CSDL trống khác và kiểm tra trước khi đổi kết nối. Tệp cài đặt dùng lệnh riêng của psql, bao gồm `\ir`. Trong pgAdmin hãy dùng PSQL Tool.
+
+| Tuần 1 | Tuần 2 | Khi tích hợp |
+|---|---|---|
+| `workout_templates` | `workout_plans` | Lịch vẫn có mã và mảng JSONB các bài theo thứ tự. |
+| `workout_sessions` | `workout_logs` | `template_id` chuyển thành `plan_id`. |
+| `workout_sets` | `workout_log_items` | Mỗi cặp buổi và bài có một mảng `sets_detail`. |
+| `exercises.muscle` | `exercises.muscle_group_id` | JOIN với `muscle_groups.id`. Đọc mã `muscle` qua `exercise_catalog`. |
+
+Ba tên bảng nhật ký và lịch cũ vẫn dùng được dưới dạng view để đọc. Khi ghi mới hãy dùng tên tuần 2. Với bản tuần 2, chạy lại setup giữ các bản ghi hiện có và bổ sung dữ liệu mẫu thiếu theo mã. Không chạy trực tiếp tệp nâng cấp.
+
+## Kiểm tra
+
+```sh
 psql -X -h 127.0.0.1 -U postgres -d gym_guide_db -f database/verify.sql
+psql -X -h 127.0.0.1 -U postgres -d gym_guide_db -f database/tests.sql
+psql -X -h 127.0.0.1 -U postgres -d gym_guide_db -f database/examples.sql
+psql -X -h 127.0.0.1 -U postgres -d gym_guide_db -f database/benchmark.sql
 ```
 
-Nhập mật khẩu PostgreSQL của máy khi được hỏi. Điền thông tin tương ứng vào biến `DB_*` trong `.env` cục bộ cho backend. Lệnh `psql` dùng tham số kết nối riêng.
+- [verify.sql](verify.sql) chỉ đọc. Trên bản mới có 6 bảng, 8 nhóm cơ kể cả nhóm Khác, 18 mục video, 16 bài hiển thị và 2 lịch mẫu. [seed.sql](seed.sql) tạm ẩn `scr.mp4` chưa rõ tên và `squat_JIT7X5D.mp4` trùng nội dung Squat. Mức độ và lịch mẫu phục vụ kiểm thử.
+- [tests.sql](tests.sql) cần bộ dữ liệu mẫu và quyền ghi trên máy phát triển. Kết quả đúng có `OK 01` đến `OK 13` rồi `ROLLBACK`. [examples.sql](examples.sql) cũng hoàn tác sau khi minh họa hai trang kết quả và một buổi tập 380 kg. Các dãy ID tự tăng có thể nhảy số.
+- [benchmark.sql](benchmark.sql) so sánh cùng một truy vấn trước và sau khi tạo chỉ mục ghép trên bảng tạm 100.000 dòng. PostgreSQL tự chọn kế hoạch. Với 18 dòng thật, quét tuần tự có thể hợp lý hơn. Chỉ mục cần thêm dung lượng và công cập nhật khi ghi.
 
-- [setup.sql](setup.sql) chạy [schema](schema.sql), [chỉ mục](indexes.sql), [dữ liệu mẫu](seed.sql) và [thống kê](statistics.sql) trong một giao dịch. Có thể chạy lại trên cùng phiên bản mà không chèn trùng hay thay đổi bản ghi đã có. Mã này khởi tạo CSDL, không tự chuyển đổi cấu trúc cũ.
-- [tests.sql](tests.sql) chạy 7 nhóm kiểm thử trên CSDL phát triển. Kết quả đúng có đủ `OK 01` đến `OK 07` và kết thúc bằng `ROLLBACK`. Dữ liệu thử không được giữ lại. Dãy ID tự tăng có thể nhảy số.
-- [verify.sql](verify.sql) chỉ đọc. Trên CSDL mới có 6 bảng, 8 nhóm cơ, 18 mục video, 16 mục hiển thị và 2 lịch mẫu. Chưa có tài khoản, buổi tập hoặc hiệp tập.
-- Trong pgAdmin, dùng **PSQL Tool** cho các tệp có lệnh dấu gạch chéo ngược. Với **Query Tool**, mở và chạy riêng bốn tệp SQL theo thứ tự trong `setup.sql`, sau đó chạy `verify.sql`.
+## Giao tiếp với backend
 
-## Tích hợp với API
+[operations.sql](operations.sql) cung cấp hai hàm cho phía API. Khi dùng Psycopg, truyền giá trị qua tham số. Hàm kết nối của nhánh `quoc-cuong-logs` đọc `DB_URL` trong môi trường. Không lưu chuỗi kết nối thật vào Git.
 
-| Phần việc | Quy ước dữ liệu |
-|---|---|
-| Tài khoản | `users.email` duy nhất theo `lower(email)`. Backend lưu mật khẩu đã băm trong `password_hash`. Giá trị mặc định của `role` là `user`, giá trị còn lại là `admin`. |
-| Thư viện | `exercises.muscle` trỏ tới `muscle_groups.code`. Trả về `id, name, muscle, level, video_url` cho các bài có `is_active = true`. |
-| Lịch mẫu | `workout_templates.items` là mảng JSONB có thứ tự. Mỗi phần tử có `exercise_code`, `sets` và `reps`. |
-| Nhật ký | Tạo `workout_sessions`, lấy `id` bằng `RETURNING` rồi ghi từng hiệp vào `workout_sets` trong cùng giao dịch. Một buổi có thể không có `template_id`. |
-| Thống kê | Lọc theo `user_id` lấy từ tài khoản đã xác thực. Các view tổng hợp dữ liệu của mọi người dùng và không tự thực hiện phân quyền. |
+```python
+from psycopg.types.json import Jsonb
 
-### Thư viện và lịch mẫu
+def list_page(conn, muscle=None, level=None, limit=20, offset=0):
+    return conn.execute(
+        "SELECT * FROM list_exercises(%s, %s, %s, %s)",
+        (muscle, level, limit, offset),
+    ).fetchall()
+
+def save_log(conn, user_id, start, end, items, plan_id=None):
+    with conn.transaction():
+        return conn.execute(
+            "SELECT save_workout_log(%s, %s, %s, %s, %s)",
+            (user_id, start, end, Jsonb(items), plan_id),
+        ).fetchone()[0]
+```
+
+- Danh sách trả `id, name, muscle, level, video_url`, sắp xếp theo ID, giới hạn 1 đến 100 dòng, offset từ 0. Bỏ lọc bằng NULL. Khi tạo bài, cần cấp thêm `code` và `video_url` duy nhất so với dữ liệu POST mẫu và tìm ID nhóm theo mã.
+- Lấy `user_id` từ phiên đăng nhập, kiểm tra quyền sở hữu trước khi đọc, sửa hoặc xóa. Backend băm mật khẩu cho `users.password_hash` và mã hóa ghi chú trước khi ghi `health_note_encrypted`. Cột này chỉ lưu bản mã.
+- Mỗi bài xuất hiện một lần trong buổi. Mỗi hiệp cần số thứ tự và số lần nguyên dương, tạ từ 0 đến 99.999,99 kg, tối đa hai chữ số thập phân. Buổi rỗng, bài ẩn và chi tiết sai đều làm lệnh lưu thất bại. Kiểm tra `exercise_code` trong JSONB của lịch mẫu ở phía API vì trường này không có khóa ngoại.
+- Ví dụ dữ liệu `items` cho hàm lưu, với ID bài tra từ danh mục.
+
+```json
+[{"exercise_id": 1, "sets_detail": [
+  {"set_number": 1, "reps": 10, "weight_kg": 20},
+  {"set_number": 2, "reps": 8, "weight_kg": 22.5}
+]}]
+```
+
+## Thống kê và minh chứng
+
+[statistics.sql](statistics.sql) chỉ tính buổi đã kết thúc. Cột `volume_kg` là tổng số lần nhân mức tạ của từng hiệp. Một hiệp không dùng tạ vẫn tính số lần. Tuần bắt đầu vào thứ Hai theo giờ Việt Nam và tính theo lúc bắt đầu buổi. Các view chứa nhiều người dùng, nên API phải lọc theo tài khoản đã xác thực.
 
 ```sql
-SELECT id, name, muscle, level, video_url
-FROM exercises
-WHERE is_active AND muscle = 'chest' AND level = 'beginner'
-ORDER BY id;
-
-SELECT code, name, items
-FROM workout_templates
-WHERE items @> '[{"exercise_code":"bench_press"}]'::jsonb;
+-- Ví dụ trên máy phát triển, thay 1 bằng ID người tập cần kiểm tra.
+SELECT * FROM session_stats WHERE user_id = 1 ORDER BY started_at DESC;
+SELECT * FROM weekly_stats WHERE user_id = 1 ORDER BY week_start DESC;
+SELECT * FROM monthly_stats WHERE user_id = 1 ORDER BY month_start DESC;
+SELECT * FROM exercise_progress WHERE user_id = 1 ORDER BY exercise_id, started_at;
 ```
 
-Video dùng đường dẫn tương đối từ `frontend/`, theo [danh sách nhóm](../assets/danh-sach-bai-tap.md). Hai mục `scr.mp4` chưa rõ tên và `squat_JIT7X5D.mp4` trùng nội dung với `squat.mp4` được giữ để đối chiếu và tạm ẩn. Ngoài ba bài trong API mẫu, mức độ và lịch tập là dữ liệu minh họa.
+[Định nghĩa bảng](schema.sql) / [Chỉ mục](indexes.sql) / [Kết quả SQL](../evidence/duc-cuong/w02/psql.txt) / [Nâng cấp và giao dịch](../evidence/duc-cuong/w02/validation.txt) / [Đo chỉ mục](../evidence/duc-cuong/w02/benchmark.txt)
 
-Dùng `code` ổn định để tham chiếu bài tập trong lịch. PostgreSQL kiểm tra cấu trúc JSONB và số nguyên dương. Khi lưu lịch, backend cần kiểm tra các mã bài có tồn tại và đang hoạt động vì trường trong JSONB không có khóa ngoại. Nên ẩn bài cũ bằng `is_active = false` để giữ lịch sử.
-
-### Cách tính thống kê
-
-| View | Ý nghĩa mỗi dòng |
-|---|---|
-| `session_stats` | Một buổi đã kết thúc, gồm số hiệp, tổng số lần và khối lượng tạ. |
-| `monthly_stats` | Một người trong một tháng, dựa theo giờ bắt đầu tại Việt Nam. |
-| `exercise_progress` | Một bài trong một buổi của một người, gồm mức tạ cao nhất và khối lượng tạ. |
-
-Mỗi hiệp lưu số lần trong `reps` và mức tạ trong `weight_kg`. Tổng khối lượng là `SUM(reps * weight_kg)`. Ví dụ, 10 lần với 20 kg và 8 lần với 22,5 kg cho tổng 380 kg. Các hiệp dùng trọng lượng cơ thể ghi 0 kg tạ ngoài. Khi `ended_at` còn trống, cả ba view đều bỏ qua buổi đó.
-
-```sql
--- Thay 1 bằng ID tài khoản muốn kiểm tra ở máy phát triển.
-SELECT month_start, total_sessions, total_sets, total_reps, volume_kg
-FROM monthly_stats WHERE user_id = 1 ORDER BY month_start DESC;
-
-SELECT p.started_at, p.max_weight_kg, p.volume_kg
-FROM exercise_progress p JOIN exercises e ON e.id = p.exercise_id
-WHERE p.user_id = 1 AND e.code = 'bench_press'
-ORDER BY p.started_at, p.session_id;
-```
-
-## Sơ đồ quan hệ
-
-![Sáu bảng cùng các khóa và liên kết JSONB](erd.png)
+![Quan hệ giữa sáu bảng](erd.png)

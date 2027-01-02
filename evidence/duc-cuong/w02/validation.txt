@@ -1,0 +1,8 @@
+gym_w02_clean: 13/13
+gym_w02_copy: 13/13
+gym_guide_db: 13/13
+Đối chiếu trước/sau trên bản sao tuần 1: khớp 8 tập kết quả SQL.
+Dữ liệu đối chiếu gồm danh mục, 2 buổi, 2 lịch mẫu, 3 hiệp, thống kê theo buổi, tiến độ, thống kê tháng và tài khoản mẫu.
+Đối chiếu video: 18/18 tệp có trên đĩa. Lọc chest + beginner: 4 bài.
+Psycopg qua get_connection() từ quoc-cuong-logs@8348c45: chi tiết thứ hai có reps = 0, nhận SQLSTATE 23514.
+Sau ROLLBACK của kết nối thử: 0 tài khoản, 0 buổi, 0 chi tiết.

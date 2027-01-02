@@ -1,0 +1,218 @@
+psql -X -d gym_guide_db -f database/benchmark.sql
+Lần đo,Chưa có chỉ mục (ms),Có chỉ mục (ms)
+1,10.640,0.306
+2,12.090,0.287
+3,9.979,0.349
+4,10.679,0.300
+5,11.649,0.265
+Trung vị,10.679,0.300
+
+Lần 1
+BEGIN
+CREATE TABLE
+INSERT 0 100000
+ANALYZE
+ rows_total | rows_matched
+------------+--------------
+     100000 |          100
+(1 row)
+
+01 - Chưa có chỉ mục
+                                          QUERY PLAN
+----------------------------------------------------------------------------------------------
+ Seq Scan on bench_exercises  (cost=0.00..2928.00 rows=99 width=22) (actual rows=100 loops=1)
+   Filter: (is_active AND (muscle_group_id = 1) AND (level = 'advanced'::text))
+   Rows Removed by Filter: 99900
+   Buffers: local hit=194 read=1234 written=406
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.121 ms
+ Execution Time: 10.640 ms
+(8 rows)
+
+CREATE INDEX
+02 - Có chỉ mục ghép cho bài đang hiển thị
+                                                   QUERY PLAN
+----------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on bench_exercises  (cost=5.31..316.12 rows=99 width=22) (actual rows=100 loops=1)
+   Recheck Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text) AND is_active)
+   Heap Blocks: exact=100
+   Buffers: shared hit=3, local hit=70 read=32
+   ->  Bitmap Index Scan on bench_muscle_level_idx  (cost=0.00..5.28 rows=99 width=0) (actual rows=100 loops=1)
+         Index Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text))
+         Buffers: shared hit=3, local read=2
+ Planning:
+   Buffers: shared hit=4, local read=1
+ Planning Time: 4.646 ms
+ Execution Time: 0.306 ms
+(11 rows)
+
+ROLLBACK
+
+Lần 2
+BEGIN
+CREATE TABLE
+INSERT 0 100000
+ANALYZE
+ rows_total | rows_matched
+------------+--------------
+     100000 |          100
+(1 row)
+
+01 - Chưa có chỉ mục
+                                          QUERY PLAN
+-----------------------------------------------------------------------------------------------
+ Seq Scan on bench_exercises  (cost=0.00..2928.00 rows=103 width=22) (actual rows=100 loops=1)
+   Filter: (is_active AND (muscle_group_id = 1) AND (level = 'advanced'::text))
+   Rows Removed by Filter: 99900
+   Buffers: local hit=194 read=1234 written=406
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.118 ms
+ Execution Time: 12.090 ms
+(8 rows)
+
+CREATE INDEX
+02 - Có chỉ mục ghép cho bài đang hiển thị
+                                                   QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on bench_exercises  (cost=5.35..327.50 rows=103 width=22) (actual rows=100 loops=1)
+   Recheck Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text) AND is_active)
+   Heap Blocks: exact=100
+   Buffers: shared hit=3, local hit=70 read=32
+   ->  Bitmap Index Scan on bench_muscle_level_idx  (cost=0.00..5.32 rows=103 width=0) (actual rows=100 loops=1)
+         Index Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text))
+         Buffers: shared hit=3, local read=2
+ Planning:
+   Buffers: shared hit=4, local read=1
+ Planning Time: 5.367 ms
+ Execution Time: 0.287 ms
+(11 rows)
+
+ROLLBACK
+
+Lần 3
+BEGIN
+CREATE TABLE
+INSERT 0 100000
+ANALYZE
+ rows_total | rows_matched
+------------+--------------
+     100000 |          100
+(1 row)
+
+01 - Chưa có chỉ mục
+                                          QUERY PLAN
+----------------------------------------------------------------------------------------------
+ Seq Scan on bench_exercises  (cost=0.00..2928.00 rows=98 width=22) (actual rows=100 loops=1)
+   Filter: (is_active AND (muscle_group_id = 1) AND (level = 'advanced'::text))
+   Rows Removed by Filter: 99900
+   Buffers: local hit=194 read=1234 written=406
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.118 ms
+ Execution Time: 9.979 ms
+(8 rows)
+
+CREATE INDEX
+02 - Có chỉ mục ghép cho bài đang hiển thị
+                                                   QUERY PLAN
+----------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on bench_exercises  (cost=5.30..313.26 rows=98 width=22) (actual rows=100 loops=1)
+   Recheck Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text) AND is_active)
+   Heap Blocks: exact=100
+   Buffers: shared hit=3, local hit=70 read=32
+   ->  Bitmap Index Scan on bench_muscle_level_idx  (cost=0.00..5.27 rows=98 width=0) (actual rows=100 loops=1)
+         Index Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text))
+         Buffers: shared hit=3, local read=2
+ Planning:
+   Buffers: shared hit=4, local read=1
+ Planning Time: 4.941 ms
+ Execution Time: 0.349 ms
+(11 rows)
+
+ROLLBACK
+
+Lần 4
+BEGIN
+CREATE TABLE
+INSERT 0 100000
+ANALYZE
+ rows_total | rows_matched
+------------+--------------
+     100000 |          100
+(1 row)
+
+01 - Chưa có chỉ mục
+                                          QUERY PLAN
+-----------------------------------------------------------------------------------------------
+ Seq Scan on bench_exercises  (cost=0.00..2928.00 rows=105 width=22) (actual rows=100 loops=1)
+   Filter: (is_active AND (muscle_group_id = 1) AND (level = 'advanced'::text))
+   Rows Removed by Filter: 99900
+   Buffers: local hit=194 read=1234 written=406
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.097 ms
+ Execution Time: 10.679 ms
+(8 rows)
+
+CREATE INDEX
+02 - Có chỉ mục ghép cho bài đang hiển thị
+                                                   QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on bench_exercises  (cost=5.37..333.16 rows=105 width=22) (actual rows=100 loops=1)
+   Recheck Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text) AND is_active)
+   Heap Blocks: exact=100
+   Buffers: shared hit=3, local hit=70 read=32
+   ->  Bitmap Index Scan on bench_muscle_level_idx  (cost=0.00..5.34 rows=105 width=0) (actual rows=100 loops=1)
+         Index Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text))
+         Buffers: shared hit=3, local read=2
+ Planning:
+   Buffers: shared hit=4, local read=1
+ Planning Time: 5.839 ms
+ Execution Time: 0.300 ms
+(11 rows)
+
+ROLLBACK
+
+Lần 5
+BEGIN
+CREATE TABLE
+INSERT 0 100000
+ANALYZE
+ rows_total | rows_matched
+------------+--------------
+     100000 |          100
+(1 row)
+
+01 - Chưa có chỉ mục
+                                          QUERY PLAN
+----------------------------------------------------------------------------------------------
+ Seq Scan on bench_exercises  (cost=0.00..2928.00 rows=96 width=22) (actual rows=100 loops=1)
+   Filter: (is_active AND (muscle_group_id = 1) AND (level = 'advanced'::text))
+   Rows Removed by Filter: 99900
+   Buffers: local hit=194 read=1234 written=406
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.094 ms
+ Execution Time: 11.649 ms
+(8 rows)
+
+CREATE INDEX
+02 - Có chỉ mục ghép cho bài đang hiển thị
+                                                   QUERY PLAN
+----------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on bench_exercises  (cost=5.28..307.52 rows=96 width=22) (actual rows=100 loops=1)
+   Recheck Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text) AND is_active)
+   Heap Blocks: exact=100
+   Buffers: shared hit=3, local hit=70 read=32
+   ->  Bitmap Index Scan on bench_muscle_level_idx  (cost=0.00..5.25 rows=96 width=0) (actual rows=100 loops=1)
+         Index Cond: ((muscle_group_id = 1) AND (level = 'advanced'::text))
+         Buffers: shared hit=3, local read=2
+ Planning:
+   Buffers: shared hit=4, local read=1
+ Planning Time: 4.355 ms
+ Execution Time: 0.265 ms
+(11 rows)
+
+ROLLBACK

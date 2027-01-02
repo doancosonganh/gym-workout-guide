@@ -6,7 +6,10 @@ ON CONFLICT (code) DO NOTHING;
 
 -- Ba dòng đầu theo API mẫu. Backend nên tra cứu theo code, không gán cứng id.
 -- Các mức độ ngoài ba bài đầu là dữ liệu minh họa để thử bộ lọc.
-INSERT INTO exercises (code, name, muscle, level, video_url, is_active) VALUES
+INSERT INTO exercises (code, name, muscle_group_id, level, video_url, is_active)
+SELECT v.code, v.name, (SELECT id FROM muscle_groups WHERE code = v.muscle),
+       v.level, v.video_url, v.is_active
+FROM (VALUES
     ('bench_press', 'Bench Press', 'chest', 'beginner', 'assets/videos/chest1.mp4', true),
     ('lat_pulldown', 'Lat Pulldown', 'back', 'beginner', 'assets/videos/lat1.mp4', true),
     ('squat', 'Squat', 'legs', 'intermediate', 'assets/videos/squat.mp4', true),
@@ -26,10 +29,11 @@ INSERT INTO exercises (code, name, muscle, level, video_url, is_active) VALUES
     -- Giữ đủ các đường dẫn gốc. Ẩn mục chưa định danh và bản sao của squat.mp4.
     ('scr', 'scr', 'other', 'beginner', 'assets/videos/scr.mp4', false),
     ('squat_copy', 'squat_JIT7X5D', 'other', 'intermediate', 'assets/videos/squat_JIT7X5D.mp4', false)
+) AS v(code, name, muscle, level, video_url, is_active)
 ON CONFLICT (code) DO NOTHING;
 
 -- Dữ liệu minh họa cho tính năng lịch tập. Thứ tự phần tử là thứ tự hiển thị.
-INSERT INTO workout_templates (code, name, items) VALUES
+INSERT INTO workout_plans (code, name, items) VALUES
     ('demo_upper', 'Mẫu A • Thân trên', '[
         {"exercise_code":"bench_press", "sets":3, "reps":8},
         {"exercise_code":"lat_pulldown", "sets":3, "reps":10}

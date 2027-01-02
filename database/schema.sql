@@ -6,21 +6,23 @@ CREATE TABLE IF NOT EXISTS users (
     email         text NOT NULL CHECK (email = btrim(email) AND email <> ''),
     password_hash text NOT NULL CHECK (btrim(password_hash) <> ''),
     display_name  text,
+    health_note_encrypted text,  -- Backend mã hóa trước khi ghi.
     role          text NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
     created_at    timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS muscle_groups (
-    code text PRIMARY KEY CHECK (code ~ '^[a-z][a-z0-9_]*$'),
+    id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code text NOT NULL UNIQUE CHECK (code ~ '^[a-z][a-z0-9_]*$'),
     name text NOT NULL UNIQUE CHECK (btrim(name) <> '')
 );
 
--- muscle dùng thẳng mã nhóm cơ để khớp API mẫu.
+-- View exercise_catalog trả về mã nhóm cơ dưới tên muscle cho API.
 CREATE TABLE IF NOT EXISTS exercises (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     code        text NOT NULL UNIQUE CHECK (code ~ '^[a-z][a-z0-9_]*$'),
     name        text NOT NULL CHECK (btrim(name) <> ''),
-    muscle      text NOT NULL REFERENCES muscle_groups(code) ON DELETE RESTRICT,
+    muscle_group_id bigint NOT NULL REFERENCES muscle_groups(id) ON DELETE RESTRICT,
     level       text NOT NULL CHECK (level IN ('beginner', 'intermediate', 'advanced')),
     video_url   text NOT NULL UNIQUE CHECK (video_url ~ '^assets/videos/[A-Za-z0-9_-]+\.mp4$'),
     is_active   boolean NOT NULL DEFAULT true
@@ -44,29 +46,58 @@ RETURNS boolean LANGUAGE sql IMMUTABLE STRICT AS $$
     END;
 $$;
 
-CREATE TABLE IF NOT EXISTS workout_templates (
+CREATE TABLE IF NOT EXISTS workout_plans (
     id    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     code  text NOT NULL UNIQUE CHECK (code ~ '^[a-z][a-z0-9_]*$'),
     name  text NOT NULL CHECK (btrim(name) <> ''),
     items jsonb NOT NULL CHECK (valid_template_items(items))
 );
 
-CREATE TABLE IF NOT EXISTS workout_sessions (
+CREATE TABLE IF NOT EXISTS workout_logs (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id     bigint NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    template_id bigint REFERENCES workout_templates(id) ON DELETE SET NULL,
+    plan_id     bigint REFERENCES workout_plans(id) ON DELETE SET NULL,
     started_at  timestamptz NOT NULL DEFAULT now(),
     ended_at    timestamptz,
     notes       text,
     CHECK (ended_at IS NULL OR ended_at >= started_at)
 );
 
--- Một dòng là một hiệp. Mỗi bài bắt đầu đánh số hiệp từ 1 trong từng buổi.
-CREATE TABLE IF NOT EXISTS workout_sets (
-    session_id  bigint NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
-    exercise_id bigint NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
-    set_number  integer NOT NULL CHECK (set_number > 0),
-    reps        integer NOT NULL CHECK (reps > 0),
-    weight_kg   numeric(7,2) NOT NULL CHECK (weight_kg BETWEEN 0 AND 99999.99),
-    PRIMARY KEY (session_id, exercise_id, set_number)
+
+-- Một dòng gồm toàn bộ hiệp của một bài trong một buổi.
+-- Giữ số thứ tự hiệp tường minh để chuyển cả các nhật ký bị khuyết số.
+CREATE OR REPLACE FUNCTION valid_sets_detail(details jsonb)
+RETURNS boolean LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+DECLARE
+    part jsonb;
+    kg numeric;
+BEGIN
+    IF jsonb_typeof(details) <> 'array' OR details = '[]'::jsonb THEN
+        RETURN false;
+    END IF;
+    FOR part IN SELECT value FROM jsonb_array_elements(details) LOOP
+        IF (jsonb_typeof(part->'set_number') = 'number'
+            AND jsonb_typeof(part->'reps') = 'number'
+            AND jsonb_typeof(part->'weight_kg') = 'number'
+            AND part->>'set_number' ~ '^[1-9][0-9]{0,9}$'
+            AND part->>'reps' ~ '^[1-9][0-9]{0,9}$') IS NOT TRUE THEN
+            RETURN false;
+        END IF;
+        kg := (part->>'weight_kg')::numeric;
+        IF kg NOT BETWEEN 0 AND 99999.99 OR kg <> round(kg, 2)
+           OR (part->>'reps')::bigint > 2147483647
+           OR (part->>'set_number')::bigint > 2147483647 THEN
+            RETURN false;
+        END IF;
+    END LOOP;
+    RETURN (SELECT count(DISTINCT value->>'set_number') = count(*)
+            FROM jsonb_array_elements(details));
+END;
+$$;
+
+CREATE TABLE IF NOT EXISTS workout_log_items (
+    log_id       bigint NOT NULL REFERENCES workout_logs(id) ON DELETE CASCADE,
+    exercise_id  bigint NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+    sets_detail  jsonb NOT NULL CHECK (valid_sets_detail(sets_detail)),
+    PRIMARY KEY (log_id, exercise_id)
 );
